@@ -11,6 +11,7 @@ import {
   allShapes,
   bendableSides,
   bendSide,
+  addShape,
   bentPointsText,
   canAddPoints,
   canWriteAsD,
@@ -61,6 +62,7 @@ import {
   type PenNode,
   type EditResult,
   type EditTarget,
+  type NewShape,
   type NewShapeType,
   type OpenEnd,
   type Reorder,
@@ -1299,6 +1301,23 @@ export class DrawingEditor {
    * Highlights step `step` of path `path` in the drawing (issue #40): hovering a step in the
    * left panel or the Attributes. Null clears it.
    */
+  /**
+   * Adds a shape from a Shapes list (ZoeyNyxx/zyxd#18, ZyxDraw #75), as one text edit with its `import` line if
+   * needed: centered on `at` (drawing units, from `dropShape`), or in the middle of the visible
+   * drawing. It goes into the active layer and is selected.
+   */
+  addShape(shape: NewShape, at?: { x: number; y: number }): void {
+    const spot = at ?? this.visibleCenter();
+    this.run((t) => addShape(t, shape, spot, { defaultUnit: this.host.defaultUnit(), layer: this.host.activeLayer() }));
+  }
+
+  /** The middle of what the drawing area shows, in drawing units. */
+  private visibleCenter(): { x: number; y: number } {
+    const r = this.stage.getBoundingClientRect();
+    const p = r.width > 0 && r.height > 0 ? this.toSvg({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }) : null;
+    return p ? { x: Math.round(p.x), y: Math.round(p.y) } : { x: Math.round(this.content.x + this.content.w / 2), y: Math.round(this.content.y + this.content.h / 2) };
+  }
+
   highlightStep(path: string | null, step: number | null): void {
     this.svg?.querySelector(".zyxdraw-step-overlay")?.remove();
     const t = this.target();

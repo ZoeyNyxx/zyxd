@@ -8,6 +8,7 @@ export * from "./edit/edit.js";
 export * from "./edit/properties.js";
 export * from "./edit/arrange.js";
 export * from "./edit/visibility.js";
+export { addShape, importFor, type AddShapeOptions, type NewShape } from "./edit/add-shape.js";
 export {
   bendableSides,
   bendSide,

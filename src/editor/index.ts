@@ -28,3 +28,4 @@ export {
   BASIC_SHAPES, SHAPE_DRAG_TYPE, ShapeLibraries, listShapes, readShapeDragData, shapeDragData, shapesTree,
   type LibraryShapes, type ListedShape, type ShapeRef, type ShapesFolder, type ShapesLibrary,
 } from "./shapes.js";
+export type { NewShape } from "../edit/add-shape.js";

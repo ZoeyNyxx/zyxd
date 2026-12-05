@@ -108,7 +108,7 @@ It never reads files or the network: you give it the libraries, already read, wi
 import { ShapesView } from "@zoeynyxx/zyxd/editor";
 
 const shapes = new ShapesView(panel, {
-  pick: (shape) => addShape(shape),                        // { library: "shapes.speech", shape: "say" }; library null for rect, circle, ...
+  pick: (shape) => drawing.addShape(shapes.newShape(shape)), // { library: "shapes.speech", shape: "say" }; library null for rect, circle, ...
   openChanged: (open) => localStorage.setItem("open", JSON.stringify(open)),
 }, ui, { open: JSON.parse(localStorage.getItem("open") ?? "null") ?? undefined, measurer });
 shapes.setLibraries(libraries);
@@ -116,7 +116,15 @@ shapes.actions.append(refreshButton);                      // room at the top fo
 shapes.setShown(true);
 ```
 
-Clicking a shape calls `pick`. A shape can also be dragged onto the drawing: give your `DrawingHost` a `dropShape(shape, at)` and the drawing area calls it with the spot in drawing units. Writing the text (an `import` line and the shape) is up to you. Other drop targets can read the drag data: type `SHAPE_DRAG_TYPE`, read with `readShapeDragData`. Without the DOM, `ShapeLibraries`, `listShapes` and `shapesTree` give the same list as data.
+Clicking a shape calls `pick`. A shape can also be dragged onto the drawing: give your `DrawingHost` a `dropShape(shape, at)` and the drawing area calls it with the spot in drawing units.
+
+To add it, call `drawing.addShape(shapes.newShape(shape), at)`; leave out `at` for the middle of what the drawing area shows. It is one text edit, so one undo step: the shape line, centered on the spot, at the end of the drawing or of the active layer, and an `import` line when the drawing doesn't import the shape yet (by name or with `import *`), after the last import. A name the drawing already uses for something else is imported with `as` (`import say as say_speech from shapes.speech`). Parameters without a default are filled from the shape's first `preview()` line, or else with their own name. The new shape is selected. Without the drawing area, `addShape(target, newShape, at, { layer, defaultUnit })` from `/edit` returns the same edit.
+
+```ts
+const drawing = new DrawingEditor(area, { ...host, dropShape: (shape, at) => drawing.addShape(shapes.newShape(shape), at) }, ui);
+```
+
+Other drop targets can read the drag data: type `SHAPE_DRAG_TYPE`, read with `readShapeDragData`. Without the DOM, `ShapeLibraries`, `listShapes` and `shapesTree` give the same list as data.
 
 ## The `zyxd` command
 

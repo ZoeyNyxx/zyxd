@@ -5,6 +5,7 @@
  * is first asked for, and kept until the host gives it a different text.
  */
 import { compile, type CompileResult } from "../compile.js";
+import type { NewShape } from "../edit/add-shape.js";
 import type { Diagnostic } from "../diagnostics.js";
 import type { TextMeasurer } from "../layout/layout.js";
 import { render } from "../render/render.js";
@@ -86,6 +87,13 @@ export interface ListedShape {
   svg: string | null;
   /** True when drawn with default values (no line in `preview()`). */
   placeholder: boolean;
+  /**
+   * Its parameters without a default, as text to write when it is added (ZyxDraw #75): the value
+   * from its first `preview()` line, or else the parameter's name in quotes.
+   */
+  params: { name: string; value: string }[];
+  /** Its size as drawn in the list, in drawing units, to center it where it is added. Null when it can't be drawn. */
+  size: { width: number; height: number } | null;
 }
 
 /** A library's shapes, in sections. */
@@ -141,14 +149,33 @@ export class ShapeLibraries {
     if (cached) return cached.shapes;
     this.compiled++;
     const result = compile(text, { path: `${FOLDER}/${libraryFile(name)}`, libraryFolder: FOLDER, libraries: this.files, measurer: this.measurer });
-    const shapes = listShapes(result);
+    const shapes = listShapes(result, text);
     this.cache.set(name, { text, shapes });
     return shapes;
   }
+
+  /** A listed shape, compiling its library if needed. Null when the library or shape isn't there. */
+  find(ref: ShapeRef): ListedShape | null {
+    if (ref.library === null) return null;
+    for (const section of this.shapes(ref.library)?.sections ?? []) {
+      const found = section.shapes.find((s) => s.shape === ref.shape);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  /** What `addShape` (`/edit`) needs to add a picked or dropped shape: its parameters and size. */
+  newShape(ref: ShapeRef): NewShape {
+    const listed = this.find(ref);
+    return { shape: ref.shape, library: ref.library, params: listed?.params ?? [], size: listed?.size ?? null };
+  }
 }
 
-/** The exported shapes of a compiled library, each drawn on its own. */
-export function listShapes(result: CompileResult): LibraryShapes {
+/**
+ * The exported shapes of a compiled library, each drawn on its own. `source` is the library's
+ * text, for the parameter values of its `preview()` lines.
+ */
+export function listShapes(result: CompileResult, source = ""): LibraryShapes {
   const { scene } = result;
   const gallery = scene.gallery;
   const problems = result.diagnostics.filter((d) => d.severity === "error");
@@ -168,6 +195,8 @@ export function listShapes(result: CompileResult): LibraryShapes {
     }
     const doc = def.doc;
     listed.push({
+      params: requiredParams(result, def.name, source),
+      size: box && box.w > 0 && box.h > 0 ? { width: box.w, height: box.h } : null,
       shape: def.name,
       title: doc?.name ?? def.name,
       hint: doc?.hint ?? (doc?.description ? doc.description.split("\n")[0] : null) ?? null,
@@ -180,6 +209,23 @@ export function listShapes(result: CompileResult): LibraryShapes {
   for (const s of listed) if (!order.includes(s.section)) order.push(s.section);
   const sections = order.map((section) => ({ section, shapes: listed.filter((s) => s.section === section) })).filter((s) => s.shapes.length > 0);
   return { sections, problems };
+}
+
+/**
+ * A definition's parameters without a default (`label` in `say is shape(label, tip-x=40)`), each
+ * with the value its first `preview()` line gives, or else its name in quotes.
+ */
+function requiredParams(result: CompileResult, name: string, source: string): { name: string; value: string }[] {
+  const def = result.tree.statements.find((s) => s.kind === "shapeDef" && s.name === name && s.indent === 0);
+  if (!def) return [];
+  const line = result.scene.gallery?.block?.children.find((l) => l.keyword === name);
+  const required: string[] = [];
+  for (const a of def.args) if (a.length === 1 && a[0].kind === "ident") required.push(a[0].value);
+  return required.map((p) => {
+    const attr = line?.attrs.find((a) => a.name === p);
+    const value = attr && source ? source.slice(attr.valueRange.start, attr.valueRange.end).trim() : "";
+    return { name: p, value: value || JSON.stringify(p) };
+  });
 }
 
 /** A shape as drag data. */

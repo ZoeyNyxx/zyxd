@@ -6,6 +6,7 @@
  * the host where it was dropped (`DrawingHost.dropShape`). Writing the text is the host's job.
  * The view never reads files or the network: the host gives the libraries (`setLibraries`).
  */
+import type { NewShape } from "../edit/add-shape.js";
 import type { TextMeasurer } from "../layout/layout.js";
 import { mountSvg } from "./dom.js";
 import { el } from "./el.js";
@@ -60,6 +61,11 @@ export class ShapesView implements PanelView {
   setLibraries(libraries: Iterable<ShapesLibrary>): void {
     this.libraries.set(libraries);
     this.refresh();
+  }
+
+  /** What `DrawingEditor.addShape` needs for a picked or dropped shape: its parameters and size. */
+  newShape(ref: ShapeRef): NewShape {
+    return this.libraries.newShape(ref);
   }
 
   setShown(shown: boolean): void {
